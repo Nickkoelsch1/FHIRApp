@@ -34,6 +34,10 @@
     .results dt { margin-bottom: 0.15rem; }
     .results dd { font-size: 1.05rem; }
     .result-date { display: block; margin-top: 0.2rem; color: #394956; font-size: 0.9rem; }
+    .alert-wrap { position: relative; display: inline-block; margin-left: 0.35rem; vertical-align: middle; }
+    .alert-marker { display: inline-grid; min-width: 1.65rem; min-height: 1.65rem; padding: 0; place-items: center; border: 2px solid #8f1d18; border-radius: 50%; background: #b42318; color: #fff; font-weight: 800; line-height: 1; }
+    .alert-tooltip { position: absolute; z-index: 2; bottom: calc(100% + 0.45rem); left: 0; width: min(18rem, 80vw); padding: 0.7rem; border: 1px solid #8f1d18; border-radius: 0.4rem; background: #fff; color: #17212b; box-shadow: 0 2px 8px rgb(0 0 0 / 18%); font-size: 0.9rem; font-weight: 400; visibility: hidden; }
+    .alert-wrap:hover .alert-tooltip, .alert-wrap:focus-within .alert-tooltip, .alert-wrap.is-open .alert-tooltip { visibility: visible; }
     .status, .error, .empty { padding: 0.75rem 1rem; border-radius: 0.5rem; }
     .status, .empty { border: 1px solid #aebdca; background: #edf3f7; }
     .error { border: 1px solid #9b2c2c; background: #fff1f0; color: #641d1d; }
@@ -105,11 +109,12 @@
         <p id="results-loading" class="status" role="status">Loading recent results…</p>
         <p id="results-error" class="error" role="alert" hidden></p>
         <p id="results-empty" class="empty" hidden>This sandbox patient has no matching lab results.</p>
+        <p class="muted">A red alert marks a result above the reference range supplied with that FHIR result. This class demo does not diagnose conditions or recommend tests or treatment.</p>
         <dl class="results">
-          <div><dt>Height</dt><dd><span id="height-value">Loading…</span><time id="height-date" class="result-date"></time></dd></div>
-          <div><dt>Blood pressure</dt><dd><span id="blood-pressure-value">Loading…</span><time id="blood-pressure-date" class="result-date"></time></dd></div>
-          <div><dt>HDL</dt><dd><span id="hdl-value">Loading…</span><time id="hdl-date" class="result-date"></time></dd></div>
-          <div><dt>LDL</dt><dd><span id="ldl-value">Loading…</span><time id="ldl-date" class="result-date"></time></dd></div>
+          <div><dt>Height</dt><dd><span id="height-value">Loading…</span><span id="height-alert-wrap" class="alert-wrap" hidden><button id="height-alert" class="alert-marker" type="button" aria-label="Potentially high result; show demo information" aria-expanded="false" aria-controls="height-alert-tip" title="Potentially high result; show demo information">!</button><span id="height-alert-tip" class="alert-tooltip" role="tooltip">This result is above the reference range included with this record. Demo information only; discuss the result with a clinician.</span></span><time id="height-date" class="result-date"></time></dd></div>
+          <div><dt>Blood pressure</dt><dd><span id="blood-pressure-value">Loading…</span><span id="blood-pressure-alert-wrap" class="alert-wrap" hidden><button id="blood-pressure-alert" class="alert-marker" type="button" aria-label="Potentially high result; show demo information" aria-expanded="false" aria-controls="blood-pressure-alert-tip" title="Potentially high result; show demo information">!</button><span id="blood-pressure-alert-tip" class="alert-tooltip" role="tooltip">A blood pressure value is above the reference range included with this record. Demo information only; discuss the result with a clinician.</span></span><time id="blood-pressure-date" class="result-date"></time></dd></div>
+          <div><dt>HDL</dt><dd><span id="hdl-value">Loading…</span><span id="hdl-alert-wrap" class="alert-wrap" hidden><button id="hdl-alert" class="alert-marker" type="button" aria-label="Potentially high result; show demo information" aria-expanded="false" aria-controls="hdl-alert-tip" title="Potentially high result; show demo information">!</button><span id="hdl-alert-tip" class="alert-tooltip" role="tooltip">This result is above the reference range included with this record. Demo information only; discuss the result with a clinician.</span></span><time id="hdl-date" class="result-date"></time></dd></div>
+          <div><dt>LDL</dt><dd><span id="ldl-value">Loading…</span><span id="ldl-alert-wrap" class="alert-wrap" hidden><button id="ldl-alert" class="alert-marker" type="button" aria-label="Potentially high result; show demo information" aria-expanded="false" aria-controls="ldl-alert-tip" title="Potentially high result; show demo information">!</button><span id="ldl-alert-tip" class="alert-tooltip" role="tooltip">This result is above the reference range included with this record. Demo information only; discuss the result with a clinician.</span></span><time id="ldl-date" class="result-date"></time></dd></div>
         </dl>
       </section>
 
@@ -174,6 +179,12 @@
       } else {
         document.getElementById("share-status").textContent = "Select and copy the link from the text box.";
       }
+    });
+
+    // Lets a user open or close a result's warning text with a tap or click.
+    // The student should be able to read the same demo message without relying on hover.
+    document.querySelectorAll(".alert-marker").forEach(function (button) {
+      button.addEventListener("click", toggleAlert);
     });
 
     // Reads the signed-in Patient and the patient's Problems, Allergies, Medications, Immunizations, and requested Observations.
@@ -340,10 +351,10 @@
         ldl
       ]);
 
-      setResult("height", height ? quantityText(height.valueQuantity) : "Not recorded", height && observationDate(height));
-      setResult("blood-pressure", bloodPressure.value, bloodPressure.date);
-      setResult("hdl", hdl ? quantityText(hdl.valueQuantity) : "Not recorded", hdl && observationDate(hdl));
-      setResult("ldl", ldl ? quantityText(ldl.valueQuantity) : "Not recorded", ldl && observationDate(ldl));
+      setResult("height", height ? quantityText(height.valueQuantity) : "Not recorded", height && observationDate(height), isAboveReferenceRange(height, height && height.valueQuantity));
+      setResult("blood-pressure", bloodPressure.value, bloodPressure.date, bloodPressure.aboveRange);
+      setResult("hdl", hdl ? quantityText(hdl.valueQuantity) : "Not recorded", hdl && observationDate(hdl), isAboveReferenceRange(hdl, hdl && hdl.valueQuantity));
+      setResult("ldl", ldl ? quantityText(ldl.valueQuantity) : "Not recorded", ldl && observationDate(ldl), isAboveReferenceRange(ldl, ldl && ldl.valueQuantity));
     }
 
     // Finds the newest Observation containing the supplied LOINC code.
@@ -354,25 +365,37 @@
     }
 
     // Reads systolic and diastolic values from the newest panel, falling back to separately returned observations.
-    // It reads component.valueQuantity for panel 85354-9 and valueQuantity for codes 8480-6 and 8462-4.
+    // It reads component.valueQuantity and component.referenceRange for panel 85354-9, or the separate observations.
     // The student should see systolic/diastolic with units or Not recorded if either number is unavailable.
     function getBloodPressure(observations) {
       var panel = latestForCode(observations, "85354-9");
-      var systolic = panel && componentQuantity(panel, "8480-6");
-      var diastolic = panel && componentQuantity(panel, "8462-4");
+      var systolicComponent = componentForCode(panel, "8480-6");
+      var diastolicComponent = componentForCode(panel, "8462-4");
+      var systolic = systolicComponent && systolicComponent.valueQuantity;
+      var diastolic = diastolicComponent && diastolicComponent.valueQuantity;
       var systolicSource = hasQuantity(systolic) ? panel : null;
       var diastolicSource = hasQuantity(diastolic) ? panel : null;
+      var systolicRangeSource = systolicComponent;
+      var diastolicRangeSource = diastolicComponent;
 
       if (!hasQuantity(systolic)) {
         systolicSource = latestForCode(observations, "8480-6");
         systolic = systolicSource && systolicSource.valueQuantity;
+        systolicRangeSource = systolicSource;
       }
       if (!hasQuantity(diastolic)) {
         diastolicSource = latestForCode(observations, "8462-4");
         diastolic = diastolicSource && diastolicSource.valueQuantity;
+        diastolicRangeSource = diastolicSource;
       }
       if (!hasQuantity(systolic) || !hasQuantity(diastolic)) {
-        return { value: "Not recorded", date: null, systolicSource: systolicSource, diastolicSource: diastolicSource };
+        return {
+          value: "Not recorded",
+          date: mostRecentDate([systolicSource, diastolicSource]),
+          aboveRange: isAboveReferenceRange(systolicRangeSource, systolic) || isAboveReferenceRange(diastolicRangeSource, diastolic),
+          systolicSource: systolicSource,
+          diastolicSource: diastolicSource
+        };
       }
 
       var systolicUnit = quantityUnit(systolic);
@@ -383,17 +406,17 @@
       return {
         value: value,
         date: mostRecentDate([systolicSource, diastolicSource]),
+        aboveRange: isAboveReferenceRange(systolicRangeSource, systolic) || isAboveReferenceRange(diastolicRangeSource, diastolic),
         systolicSource: systolicSource,
         diastolicSource: diastolicSource
       };
     }
 
-    // Reads one blood pressure quantity from Observation.component[].code and component.valueQuantity.
-    // The student should see the panel's requested systolic or diastolic component used in the row.
-    function componentQuantity(resource, code) {
+    // Finds the blood pressure component with the requested LOINC code.
+    // It reads component.code so the app can use both valueQuantity and that component's reference range.
+    function componentForCode(resource, code) {
       var components = Array.isArray(resource && resource.component) ? resource.component : [];
-      var component = components.filter(function (item) { return hasCode(item.code, code); })[0];
-      return component && component.valueQuantity;
+      return components.filter(function (item) { return hasCode(item.code, code); })[0] || null;
     }
 
     // Keeps only the first occurrence of each Observation resource for the health summary bundle.
@@ -424,6 +447,29 @@
       return Boolean(quantity && quantity.value !== null && quantity.value !== undefined);
     }
 
+    // Flags a result only when its FHIR record supplies one unambiguous high range with matching units.
+    // It reads valueQuantity.value and referenceRange.high; the student should see no alert if the range is missing or ambiguous.
+    function isAboveReferenceRange(source, quantity) {
+      if (!hasQuantity(quantity)) return false;
+      var ranges = Array.isArray(source && source.referenceRange) ? source.referenceRange : [];
+      if (ranges.length !== 1 || ranges[0].age || (ranges[0].appliesTo && ranges[0].appliesTo.length)) return false;
+      var high = ranges[0].high;
+      if (!hasQuantity(high) || !sameQuantityUnits(quantity, high)) return false;
+      var resultValue = Number(quantity.value);
+      var highValue = Number(high.value);
+      return isFinite(resultValue) && isFinite(highValue) && resultValue > highValue;
+    }
+
+    // Checks that the result and reference-range quantities use the same recorded unit and unit system.
+    // The student should see a warning only for a safe like-for-like numeric comparison.
+    function sameQuantityUnits(first, second) {
+      var firstUnit = first && (first.code || first.unit);
+      var secondUnit = second && (second.code || second.unit);
+      if (!firstUnit || !secondUnit || firstUnit !== secondUnit) return false;
+      if (first.system && second.system && first.system !== second.system) return false;
+      return true;
+    }
+
     // Formats a FHIR Quantity as its number and recorded unit.
     // It reads valueQuantity.value and unit or UCUM code; the student should see both together.
     function quantityText(quantity) {
@@ -439,8 +485,13 @@
 
     // Writes a result value and its date into the matching visible lab row.
     // It reads the selected quantity/date; the student should see a dated value or a clear missing-data label.
-    function setResult(id, value, date) {
+    function setResult(id, value, date, aboveRange) {
       document.getElementById(id + "-value").textContent = value;
+      var alertWrap = document.getElementById(id + "-alert-wrap");
+      var alertButton = document.getElementById(id + "-alert");
+      alertWrap.hidden = !aboveRange;
+      alertWrap.classList.remove("is-open");
+      alertButton.setAttribute("aria-expanded", "false");
       var dateNode = document.getElementById(id + "-date");
       if (!date) {
         dateNode.textContent = "Date not recorded";
@@ -449,6 +500,14 @@
       }
       dateNode.dateTime = date;
       dateNode.textContent = "Date: " + formatDate(date);
+    }
+
+    // Toggles the demo-only alert explanation for pointer and touch users.
+    // It updates aria-expanded so assistive technology can follow the open or closed message.
+    function toggleAlert(event) {
+      var wrapper = event.currentTarget.parentElement;
+      var isOpen = wrapper.classList.toggle("is-open");
+      event.currentTarget.setAttribute("aria-expanded", String(isOpen));
     }
 
     // Reads a CodeableConcept's text or first coding for patient-facing condition, allergy, medication, and vaccine labels.
