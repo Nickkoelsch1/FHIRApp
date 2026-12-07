@@ -24,6 +24,11 @@
     .identity { margin: 0; }
     .identity div { display: grid; grid-template-columns: minmax(7rem, 0.4fr) 1fr; gap: 0.25rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid #e2e7ec; }
     .identity div:last-child { border-bottom: 0; }
+    .filter-option { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.85rem; }
+    .filter-option input { width: 1.15rem; height: 1.15rem; margin: 0; }
+    details > summary { width: fit-content; cursor: pointer; font-weight: 650; text-underline-offset: 0.15em; }
+    details > summary:focus-visible { outline: 3px solid #075a9c; outline-offset: 3px; }
+    details[open] > summary { margin-bottom: 0.75rem; }
     dt { font-weight: 650; }
     dd { margin: 0; overflow-wrap: anywhere; }
     ul { margin: 0; padding-left: 1.25rem; }
@@ -86,6 +91,7 @@
 
       <section class="panel" aria-labelledby="problems-heading">
         <h2 id="problems-heading">Problems</h2>
+        <p class="filter-option"><input id="active-problems-only" type="checkbox" aria-controls="problems-list"><label for="active-problems-only">Only Show Active Problems</label></p>
         <ul id="problems-list"><li>Loading…</li></ul>
       </section>
 
@@ -96,7 +102,10 @@
 
       <section class="panel" aria-labelledby="medications-heading">
         <h2 id="medications-heading">Medications</h2>
-        <ul id="medications-list"><li>Loading…</li></ul>
+        <details id="medications-disclosure">
+          <summary>Show medications</summary>
+          <ul id="medications-list"><li>Loading…</li></ul>
+        </details>
       </section>
 
       <section class="panel" aria-labelledby="immunizations-heading">
@@ -181,6 +190,8 @@
       }
     });
 
+    document.getElementById("active-problems-only").addEventListener("change", renderProblems);
+
     // Lets a user open or close a result's warning text with a tap or click.
     // The student should be able to read the same demo message without relying on hover.
     document.querySelectorAll(".alert-marker").forEach(function (button) {
@@ -252,7 +263,7 @@
       document.getElementById("results-loading").hidden = false;
 
       showPatient(data.patient);
-      fillList("problems-list", data.problems, problemLine);
+      renderProblems();
       fillList("allergies-list", data.allergies, allergyLine);
       fillList("medications-list", data.medications, medicationLine);
       fillList("immunizations-list", data.immunizations, immunizationLine);
@@ -261,6 +272,22 @@
       if (data.failedReads.length) {
         showPageError("Some parts of your summary could not be loaded. Please refresh the page to try again.");
       }
+    }
+
+    // Shows all problems or filters the list to Conditions whose clinicalStatus code is active.
+    // The student should see the full list by default and only active problems when the checkbox is selected.
+    function renderProblems() {
+      if (!summary) return;
+      var activeOnly = document.getElementById("active-problems-only").checked;
+      var problems = activeOnly
+        ? summary.problems.filter(isActiveProblem)
+        : summary.problems;
+      fillList(
+        "problems-list",
+        problems,
+        problemLine,
+        activeOnly ? "No active problems recorded." : "None recorded"
+      );
     }
 
     // Renders the Patient name, gender, birth date, and age without assuming name[0] or given exists.
@@ -274,12 +301,12 @@
 
     // Fills one semantic list with patient-facing labels and a clear empty state.
     // It reads the supplied resources through the label function; the student should see records or “None recorded.”
-    function fillList(id, items, label) {
+    function fillList(id, items, label, emptyMessage) {
       var list = document.getElementById(id);
       list.textContent = "";
       if (!items.length) {
         var empty = document.createElement("li");
-        empty.textContent = "None recorded";
+        empty.textContent = emptyMessage || "None recorded";
         list.appendChild(empty);
         return;
       }
@@ -287,6 +314,17 @@
         var row = document.createElement("li");
         row.textContent = label(item) || "Not recorded";
         list.appendChild(row);
+      });
+    }
+
+    // Checks the FHIR Condition.clinicalStatus coding for the standard active code.
+    // It reads clinicalStatus.coding[].code; the student should see only active Conditions when filtering.
+    function isActiveProblem(resource) {
+      var codings = Array.isArray(resource && resource.clinicalStatus && resource.clinicalStatus.coding)
+        ? resource.clinicalStatus.coding
+        : [];
+      return codings.some(function (coding) {
+        return coding && coding.code === "active";
       });
     }
 
